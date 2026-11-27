@@ -16,3 +16,80 @@ If an index uses `(A, B, C)`, it can help searches that check `A`, `(A, B)`, or 
 3. **Range (`>`, `<`, `BETWEEN`) last:** Put range condition columns at the end, because a range condition stops the index from being used for sorting.
 
 **Example:** If the query is `WHERE status = 'ACTIVE' AND age > 25 ORDER BY created_at`, the index should be `(status, created_at, age)`.
+
+
+### 3) Covering Index
+
+A **covering index** is an index that already holds every column a query needs, so the database does not have to go back to the main table to fetch extra data.
+
+* **Normal index (extra trip):** Suppose the index only has `Email` and `User id`, and you run `SELECT Name, Role FROM users WHERE Email = 'alice@email.com';`. The database finds `User id = 102` in the secondary index, then jumps to the Base table to read `Name` and `Role`.
+
+* **Covering index (no extra trip):** If the index already includes `Name` and `Role` (or if your query only selects columns already in the index), the database gets everything straight from the index. Many databases call this an **index-only scan**.
+
+#### Normal index (extra trip)
+
+1. **What `CREATE INDEX` Does**
+
+`CREATE INDEX` tells the database to build a sorted lookup structure so searches run faster:
+
+```sql
+CREATE INDEX idx_users_email ON users (email);
+```
+
+This creates an index named `idx_users_email` on the `email` column.
+
+2. **Query Using a Normal Index**
+
+```sql
+SELECT name, role
+FROM users
+WHERE email = 'alice@example.com';
+```
+
+The database uses `idx_users_email` to find Alice's row quickly, then jumps to the main `users` table to read `name` and `role` because those columns are not in the index.
+
+#### Covering Index
+
+Suppose we create an index that also includes `name` and `role` (syntax varies slightly by database, such as `INCLUDE` in PostgreSQL/SQL Server or a composite index in MySQL):
+
+```sql
+CREATE INDEX idx_users_email_covering ON users (email) INCLUDE (name, role);
+
+SELECT name, role
+FROM users
+WHERE email = 'alice@example.com';
+```
+
+### 4) Column Cardinality (Uniqueness)
+
+Put high-cardinality columns (many distinct values, like `user_id` or `email`) ahead of very low-cardinality columns (few distinct values, like `is_active` with only true/false).
+
+Checking column/index fit first, and then applying the ESR (Equality, Sort, Range) rule.
+
+#### 1. High Cardinality First (`email` before `is_active`)
+
+```sql
+CREATE INDEX idx_users_email_active ON users (email, is_active);
+
+SELECT id, email, is_active
+FROM users
+WHERE email = 'linh@example.com' AND is_active = true;
+```
+
+Here, `email` narrows the search down to one person right away, and `is_active` checks the second column.
+
+#### 2. When Low Cardinality Comes First (ESR / Equality Rule)
+
+Suppose most of your queries filter on `is_active = true` and sort by `created_at` (or filter by `is_active` first):
+
+```sql
+CREATE INDEX idx_users_active_created ON users (is_active, created_at);
+
+SELECT id, email, created_at
+FROM users
+WHERE is_active = true
+ORDER BY created_at DESC;
+```
+
+Even though `is_active` has low cardinality, putting it first lets the index match the equality condition (`is_active = true`) and keep `created_at` sorted.
+Now every column needed (`email`, `name`, and `role`) is already in the index, so the database can read `name` and `role` straight from the index without visiting the main table.
