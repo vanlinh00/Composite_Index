@@ -93,3 +93,34 @@ ORDER BY created_at DESC;
 
 Even though `is_active` has low cardinality, putting it first lets the index match the equality condition (`is_active = true`) and keep `created_at` sorted.
 Now every column needed (`email`, `name`, and `role`) is already in the index, so the database can read `name` and `role` straight from the index without visiting the main table.
+### 6) Functions & Mixed Sort Directions
+
+#### 1. Wrapping a Column in a Function (like `LOWER(city)`)
+
+The index stores raw `city` values (for example, `'Hanoi'`), not `LOWER(city)` (`'hanoi'`). If you write:
+
+```sql
+-- Harder for a normal index on (city) to use
+SELECT * FROM customers WHERE LOWER(city) = 'hanoi';
+```
+
+The database has to apply `LOWER(city)` to rows instead of jumping straight to `'Hanoi'` in the sorted index.
+
+```sql
+-- Still works, but may skip a normal index on (city)
+SELECT * FROM customers WHERE LOWER(city) = 'hanoi';
+-- Can use a normal index on (city) directly
+SELECT * FROM customers WHERE city = 'Hanoi';
+```
+
+#### 2. Mixing `ASC` and `DESC` Sort Directions
+
+Suppose a composite index sorts `created_at` ascending (`ASC`) and `price` ascending (`ASC`), but your query asks for `ORDER BY created_at ASC, price DESC`. Within each `created_at` group, the index has `price` sorted smallest-to-largest, not largest-to-smallest—so the database may have to do an extra sort step unless the index matches the `ASC` / `DESC` directions.
+
+```sql
+-- Example of matching sort directions in the index
+CREATE INDEX idx_orders_created_price ON orders (created_at ASC, price DESC);
+
+SELECT * FROM orders
+ORDER BY created_at ASC, price DESC;
+```
