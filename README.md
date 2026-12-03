@@ -124,3 +124,19 @@ CREATE INDEX idx_orders_created_price ON orders (created_at ASC, price DESC);
 SELECT * FROM orders
 ORDER BY created_at ASC, price DESC;
 ```
+
+### 7) How Would You Check It's Being Used After You Create It?
+
+![images/Screenshot 2026-12-03 103943.png](./images/evidence.png)
+
+
+After creating an index, you can verify whether the database actually uses it in two main ways:
+
+#### 1. Check the Query Execution Plan (`EXPLAIN` / `EXPLAIN ANALYZE`)
+
+Run `EXPLAIN` (or `EXPLAIN ANALYZE` to also measure real execution time) in front of your `SELECT` query:
+
+
+What to look for in the output:
+- **PostgreSQL:** Look for `Index Scan`, `Index Only Scan`, or `Bitmap Index Scan` mentioning your index name (e.g., `idx_orders_created_price`). If you see `Seq Scan` (Sequential Scan) on a large table, the index was skipped.
+- **MySQL:** Look at the `key` column (it should show your index name) and `type` (`ref`, `range`, `index`, or `const` instead of `ALL`, which means a full table scan).
