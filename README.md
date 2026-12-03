@@ -136,6 +136,10 @@ After creating an index, you can verify whether the database actually uses it in
 
 Run `EXPLAIN` (or `EXPLAIN ANALYZE` to also measure real execution time) in front of your `SELECT` query:
 
+PostgreSQL
+![images/Screenshot 2026-12-03 103943.png](./images/1.png)
+![images/Screenshot 2026-12-03 103943.png](./images/2.png)
+![images/Screenshot 2026-12-03 103943.png](./images/3.png)
 
 What to look for in the output:
 - **PostgreSQL:** Look for `Index Scan`, `Index Only Scan`, or `Bitmap Index Scan` mentioning your index name (e.g., `idx_orders_created_price`). If you see `Seq Scan` (Sequential Scan) on a large table, the index was skipped.
